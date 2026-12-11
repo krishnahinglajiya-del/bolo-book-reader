@@ -15,7 +15,7 @@ echo Building the Windows app...
 call npm run dist:win || goto :fail
 echo.
 echo DONE! Your installer is in the "dist" folder:
-echo   Bolo Book Reader Setup 1.1.0.exe   (installer)
+echo   Bolo-Book-Reader-Setup-1.1.0.exe   (installer)
 echo   Bolo-Book-Reader-1.1.0.msi          (MSI installer)
 echo   Bolo-Book-Reader-Portable-1.1.0.exe (no install needed)
 start "" "%~dp0dist"

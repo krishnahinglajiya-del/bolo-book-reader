@@ -62,7 +62,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Bolo Book Reader"
+      "shortcutName": "Bolo Book Reader",
+      "artifactName": "Bolo-Book-Reader-Setup-${version}.${ext}"
     },
     "portable": {
       "artifactName": "Bolo-Book-Reader-Portable-${version}.exe"
@@ -78,7 +79,8 @@
       ],
       "category": "public.app-category.books",
       "icon": "build/icon.png",
-      "identity": null
+      "identity": null,
+      "artifactName": "Bolo-Book-Reader-${version}-Mac.${ext}"
     },
     "msi": {
       "oneClick": false,
@@ -86,7 +88,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Bolo Book Reader",
-      "artifactName": "Bolo-Book-Reader-${version}.msi"
+      "artifactName": "Bolo-Book-Reader-${version}.${ext}"
     },
     "npmRebuild": false
   }

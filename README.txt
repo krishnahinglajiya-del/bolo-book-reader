@@ -14,7 +14,7 @@ STEP 2 - Build the app
 -------------------------------------------------------------
 WINDOWS: double-click  BUILD-WINDOWS.bat
          You get, in the "dist" folder:
-           Bolo Book Reader Setup 1.1.0.exe     -> installer (Start menu + desktop icon)
+           Bolo-Book-Reader-Setup-1.1.0.exe     -> installer (Start menu + desktop icon)
            Bolo-Book-Reader-1.1.0.msi           -> MSI installer (for offices / IT)
            Bolo-Book-Reader-Portable-1.1.0.exe  -> runs without installing
          Only want the MSI? double-click  BUILD-WINDOWS-MSI.bat
@@ -22,7 +22,7 @@ WINDOWS: double-click  BUILD-WINDOWS.bat
 MAC:     First time only, open Terminal in this folder and run:
              chmod +x BUILD-MAC.command
          Then double-click  BUILD-MAC.command
-         You get "Bolo Book Reader-1.1.0-universal.dmg" in the "dist" folder
+         You get "Bolo-Book-Reader-1.1.0-Mac.dmg" in the "dist" folder
          (works on Intel and Apple M1/M2/M3/M4 Macs).
 
 Note: .exe and .msi are Windows-only and must be built on Windows.
