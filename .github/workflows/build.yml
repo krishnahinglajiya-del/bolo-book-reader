@@ -47,4 +47,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          gh release upload "${{ github.event.release.tag_name }}" dist/*.exe dist/*.msi dist/*.dmg --clobber -R "${{ github.repository }}"
+          gh release upload "${{ github.event.release.tag_name }}" dist/Bolo-Book-Reader-*.exe dist/*.msi dist/*.dmg --clobber -R "${{ github.repository }}"
