@@ -10,7 +10,7 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Installing (first time takes a few minutes)...
-call npm install --omit=optional || goto :fail
+call npm install || goto :fail
 echo Building the Windows MSI installer...
 call npm run dist:msi || goto :fail
 echo.
