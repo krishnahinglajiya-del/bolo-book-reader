@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolo Book Reader</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://fonts.googleapis.com https://fonts.gstatic.com">
+<meta name="claude:search" content="A PDF and Word document audiobook reader that reads a whole book aloud in Indian English voices, including natural neural voices in the desktop app. Click anywhere on a page to start reading there. Open a PDF, pick one of several en-IN voices, set speed and pitch, and listen page by page while the current sentence is highlighted. Like a text-to-speech audiobook player or read-aloud app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, calm, a reading-room companion
+   IDEA: a bound book on a desk with a bookmark ribbon
+   PICTURE: the open page itself, sentence lit as it is read
+   COLOUR and TYPE: maroon cloth cover, ivory paper, peacock-green ribbon; Mukta UI + Literata page
+   LAYOUT: cover band with controls, then the page; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f0e4,#16100f);--paper:light-dark(#fffaf0,#221a18);--ink:light-dark(#2a1b16,#f1e6d6);--mute:light-dark(#6d5a4f,#b9a796);--cover:light-dark(#7a1f2b,#5a1420);--on:#fff3e4;--acc:light-dark(#137a6f,#3cc4b2);--hl:light-dark(#ffe08a,#5b4a10);--line:light-dark(#e4d7c2,#3a2e2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Mukta,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--cover);color:var(--on);padding:clamp(22px,3.5vw,44px) max(5vw,16px) 28px;position:relative}
+.top::after{content:"";position:absolute;right:max(7vw,24px);top:0;width:22px;height:calc(100% + 30px);background:var(--acc);clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);z-index:2}
+.top h1{font:600 clamp(30px,5vw,46px)/1.05 Literata,serif;margin:0 0 6px;text-wrap:balance;max-width:16ch}
+.top p{margin:0 0 20px;max-width:56ch;opacity:.9}
+.wrap{max-width:1240px;margin:0 auto}
+.drop{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.light{background:var(--on);color:#5a1420}
+.fname{opacity:.9;overflow-wrap:anywhere}
+.voices{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;margin-top:20px;max-width:960px}
+.card{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);color:var(--on);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;min-height:64px}
+.card b{display:block;font-size:17px}.card small{opacity:.8}
+.card[aria-pressed=true]{background:var(--on);color:#5a1420;border-color:var(--on)}
+.note{font-size:14px;opacity:.85;margin-top:12px;max-width:70ch}
+</style>
+<header class="top"><div class="wrap">
+  <h1>Bolo — your PDF book, read aloud</h1>
+  <p>Open any English PDF or Word (.docx) book and listen to it from start to end in an Indian English voice. It keeps going page after page and remembers where you stopped.</p>
+  <div class="drop">
+    <label class="btn light" style="display:inline-flex;align-items:center" for="file">Open book (PDF / Word)</label>
+    <input id="file" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+    <span class="fname" id="fname">No book opened yet</span>
+  </div>
+  <div class="voices" id="voices" role="group" aria-label="Indian English voices"></div>
+  <div class="note" id="vnote">Looking for Indian English voices on this device…</div>
+</div></header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ctl{display:flex;gap:6px}
+.ic{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font-size:18px;display:grid;place-items:center}
+.ic.main{background:var(--cover);color:var(--on);border:0;width:56px;height:56px}
+.ic:disabled{opacity:.4;cursor:not-allowed}
+.rng{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.rng input{width:110px;accent-color:var(--acc)}
+.tg input{width:22px;height:22px}
+.rng output{width:3.2em;color:var(--ink);font-variant-numeric:tabular-nums}
+.pg{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.pg select{min-height:40px;font-size:16px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pg input{width:72px;min-height:40px;font-size:16px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.prog{flex:1 1 160px;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.status{font-size:14px;color:var(--mute);white-space:nowrap}
+@media(max-width:600px){.rng input{width:80px}.status{white-space:normal}}
+</style>
+<nav class="bar" aria-label="Player"><div class="wrap">
+  <div class="ctl">
+    <button class="ic" id="prev" title="Previous sentence" aria-label="Previous sentence" disabled>⏮</button>
+    <button class="ic main" id="play" title="Play" aria-label="Play" disabled>▶</button>
+    <button class="ic" id="next" title="Next sentence" aria-label="Next sentence" disabled>⏭</button>
+    <button class="ic" id="stop" title="Stop" aria-label="Stop" disabled>■</button>
+  </div>
+  <label class="rng">Speed <input id="rate" type="range" min="0.5" max="2" step="0.05" value="1"><output id="rateO">1.00×</output></label>
+  <label class="rng">Pitch <input id="pitch" type="range" min="0.6" max="1.4" step="0.05" value="1"><output id="pitchO">1.00</output></label>
+  <label class="rng">Pause <input id="gap" type="range" min="0" max="2" step="0.1" value="0.6"><output id="gapO">0.6 s</output></label>
+  <label class="rng tg"><input id="emo" type="checkbox" checked> Expression</label>
+  <label class="pg" id="viewL" hidden>View <select id="view"><option value="page">Original page</option><option value="text">Text only</option></select></label>
+  <label class="pg">Page <input id="pgIn" type="number" min="1" value="1"> <span id="pgOf">of –</span></label>
+  <div class="prog" aria-hidden="true"><i id="progI"></i></div>
+  <span class="status" id="status">Open a book to begin</span>
+</div></nav>
+
+<style>
+main{padding:clamp(20px,3vw,40px) max(5vw,16px) 80px}
+.page{max-width:760px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:0 18px 40px -24px rgba(60,20,10,.45);padding:clamp(22px,5vw,60px);font:18px/1.8 Literata,Georgia,serif;min-height:60vh}
+.page h2{font:600 14px/1 Mukta,sans-serif;color:var(--mute);margin:0 0 18px;letter-spacing:0}
+.s{cursor:pointer;border-radius:4px;transition:background .2s}
+.s:hover{background:color-mix(in srgb,var(--hl) 40%,transparent)}
+.s.on{background:var(--hl)}
+.empty{color:var(--mute);font-family:Mukta,sans-serif}
+.empty h3{font:600 22px/1.2 Literata,serif;color:var(--ink);margin:0 0 10px}
+.empty ol{padding-left:1.2em}
+.page.raw{max-width:none;padding:0;background:none;border:0;box-shadow:none;font:inherit;line-height:normal;overflow-x:auto;min-height:0}
+.page.raw .docx-wrapper{background:light-dark(#e8e1d4,#2a211e);padding:24px 12px;border-radius:6px}
+.page.raw section.docx{cursor:pointer}
+::highlight(bolo){background-color:#ffe08a;color:#1a1a1a}
+.p-on{outline:3px solid #ffb703;outline-offset:2px;background:rgba(255,224,138,.45)}
+.page.pdfv{max-width:1010px;padding:12px;font:inherit;line-height:normal;background:none;border:0;box-shadow:none;overflow-x:auto}
+.pv{position:relative;margin:0 auto;background:#fff;box-shadow:0 12px 32px -18px rgba(60,20,10,.5);cursor:text}
+.pv canvas{position:absolute;inset:0;width:100%;height:100%}
+.ov{position:absolute;inset:0;pointer-events:none}
+.ov i{position:absolute;background:rgba(255,200,0,.42);border-radius:2px;mix-blend-mode:multiply}
+.page h2{text-wrap:balance}
+.tip{font-size:14px;color:var(--mute);max-width:760px;margin:18px auto 0}
+</style>
+<main>
+  <article class="page" id="page" aria-live="off">
+    <div class="empty">
+      <h3>How to use</h3>
+      <ol>
+        <li>Press <b>Open book</b> and choose a PDF, Word (.docx) or text file. Word files open in their original design: same fonts, headings, colours, tables and pictures.</li>
+        <li>Pick one of the Indian English voices above.</li>
+        <li>Press ▶. It reads the full book, page by page. <b>Click anywhere on a page to start reading from that point</b>, or type a page number in the Page box. Turn on <b>Expression</b> so questions, excitement and sad lines sound different, and use <b>Pause</b> to set the gap at commas, between sentences and after headings.</li>
+      </ol>
+      <p>Scanned books (photos of pages) have no text inside, so they can't be read until they are run through OCR first.</p>
+    </div>
+  </article>
+  <p class="tip">Voices come from your device. Natural voices (Neerja, Prabhat, Swara, Madhur) are built in and need internet. For offline reading, add voices to your computer. On Windows you can add more under Settings → Time &amp; language → Speech → Add voices → English (India). On Mac: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → English (India) → download Rishi, Veena or Isha. Restart the app after adding voices.</p>
+</main>
+
+<script src="vendor/pdf.min.js"></script>
+<script>window.pdfjsLib||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script>')</script>
+<script src="vendor/pdf.worker.min.js"></script>
+<script>window.pdfjsWorker||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"><\/script>')</script>
+<script src="vendor/mammoth.browser.min.js"></script>
+<script>window.mammoth||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"><\/script>')</script>
+<script src="vendor/jszip.min.js"></script>
+<script>window.JSZip||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"><\/script>')</script>
+<script src="vendor/docx-preview.min.js"></script>
+<script>window.docx||document.write('<script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.6/dist/docx-preview.min.js"><\/script>')</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const S=window.speechSynthesis;
+const st={pdf:null,name:'',pages:[],page:0,sent:0,voice:null,playing:false,token:0};
+let voiceList=[];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const hasNatural=!!(window.boloNative&&window.boloNative.tts);
+const NATURAL=[
+  {id:'en-IN-NeerjaNeural',n:'Neerja',tag:'Female · natural Indian English'},
+  {id:'en-IN-PrabhatNeural',n:'Prabhat',tag:'Male · natural Indian English'},
+  {id:'en-IN-NeerjaExpressiveNeural',n:'Neerja Expressive',tag:'Female · lively storyteller'},
+  {id:'hi-IN-SwaraNeural',n:'Swara',tag:'Female · Hindi-English accent'},
+  {id:'hi-IN-MadhurNeural',n:'Madhur',tag:'Male · Hindi-English accent'}];
+const natCache=new Map();
+{const sv=store.get('bolo-engine');st.engine=hasNatural&&(sv==='natural'||!sv)?'natural':'device';
+ const nv=store.get('bolo-nvoice');st.nvoice=nv||'en-IN-NeerjaNeural';}
+
+if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js'}
+
+/* ---------- voices ---------- */
+const INDIAN=/(india|indian|heera|ravi|neerja|prabhat|rishi|veena|isha|sangeeta|aarav|aashi|ananya|kavya|kunal|rehaan|lekha)/i;
+function nice(v){
+  let n=v.name.replace(/^Microsoft\s+/,'').replace(/\s*-\s*English \(India\)/i,'').replace(/Online \(Natural\)/i,'Natural');
+  const female=/(heera|neerja|veena|isha|sangeeta|aashi|ananya|kavya|lekha|female)/i.test(v.name),male=/(ravi|prabhat|rishi|aarav|kunal|rehaan|male)/i.test(v.name);
+  const tag=v.lang.replace('_','-').toLowerCase().startsWith('hi')?'Hindi voice · Indian accent':(female?'Female':male?'Male':'Voice')+' · English (India)';
+  return {n,tag};
+}
+function loadVoices(){
+  const all=S?S.getVoices():[];
+  const en=all.filter(v=>/^en[-_]IN/i.test(v.lang)||(/^en/i.test(v.lang)&&INDIAN.test(v.name)));
+  const hi=all.filter(v=>/^hi[-_]IN/i.test(v.lang));
+  en.sort((a,b)=>(/natural|online|google/i.test(b.name)?1:0)-(/natural|online|google/i.test(a.name)?1:0));
+  voiceList=[...en,...hi].slice(0,6);
+  const box=$('voices');
+  if(!S){$('vnote').textContent='This browser cannot speak text. Please use Chrome, Edge or Safari.';return}
+  if(!voiceList.length){
+    box.innerHTML='';
+    $('vnote').textContent=all.length?'No Indian English voice is installed on this device yet, so a standard English voice will be used. See the tip below the page to add Indian voices.':'Loading voices…';
+    st.voice=all.find(v=>/^en/i.test(v.lang))||null;addNaturalCards(box);if(hasNatural)$('vnote').textContent='5 natural Indian voices ready (they need internet).';return;
+  }
+  const saved=store.get('bolo-voice');
+  if(!st.voice||!voiceList.includes(st.voice))st.voice=voiceList.find(v=>v.name===saved)||voiceList[0];
+  box.innerHTML='';addNaturalCards(box);
+  voiceList.forEach((v,i)=>{
+    const {n,tag}=nice(v);const b=document.createElement('button');
+    b.className='card';b.type='button';b.setAttribute('aria-pressed',v===st.voice&&st.engine!=='natural');
+    const bb=document.createElement('b');bb.textContent=n;const sm=document.createElement('small');sm.textContent=tag;
+    b.append(bb,sm);
+    b.onclick=()=>{st.voice=v;store.set('bolo-voice',v.name);st.engine='device';store.set('bolo-engine','device');[...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+      if(st.playing){speakFrom(st.page,st.sent)}else{const u=new SpeechSynthesisUtterance('Namaste. I will read your book in this voice.');u.voice=v;u.lang=v.lang;u.rate=+$('rate').value;u.pitch=+$('pitch').value;S.cancel();S.speak(u)}};
+    box.append(b);
+  });
+  $('vnote').textContent=(hasNatural?'5 natural Indian voices (need internet) + ':'')+voiceList.length+' voice'+(voiceList.length>1?'s':'')+' on this device. Tap one to hear a sample.';
+}
+if(!S){const box=$('voices');box.innerHTML='';addNaturalCards(box)}
+if(S){loadVoices();S.onvoiceschanged=loadVoices;setTimeout(loadVoices,800)}else loadVoices();
+
+/* ---------- Natural voices (desktop app) ---------- */
+function addNaturalCards(box){
+  if(!hasNatural)return;
+  for(const v of NATURAL){
+    const b=document.createElement('button');b.className='card';b.type='button';
+    b.setAttribute('aria-pressed',st.engine==='natural'&&st.nvoice===v.id);
+    const bb=document.createElement('b');bb.textContent=v.n;const sm=document.createElement('small');sm.textContent='Natural · '+v.tag;b.append(bb,sm);
+    b.onclick=async()=>{
+      st.engine='natural';st.nvoice=v.id;st.natDown=0;store.set('bolo-engine','natural');store.set('bolo-nvoice',v.id);
+      [...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+      if(st.playing){speakFrom(st.page,st.sent);return}
+      const tok=++st.token;S&&S.cancel();st.audio&&st.audio.pause();
+      try{const u=await natAudio('Namaste! I will read your book in this voice.',1,1);if(tok===st.token)await playUrl(u,tok)}
+      catch(e){$('vnote').textContent=e.message}
+    };
+    box.append(b);
+  }
+}
+function natAudio(text,rm,pm){
+  const rate=Math.round((+$('rate').value*rm-1)*100),pitch=Math.round((+$('pitch').value*pm-1)*120);
+  const k=st.nvoice+'|'+rate+'|'+pitch+'|'+text;
+  if(natCache.has(k))return natCache.get(k);
+  const p=window.boloNative.tts({text,voice:st.nvoice,rate,pitch}).then(r=>{
+    if(!r||!r.ok)throw new Error('Natural voices need internet. '+((r&&r.error)||''));
+    return URL.createObjectURL(new Blob([r.data],{type:'audio/mpeg'}));
+  });
+  p.catch(()=>natCache.delete(k));natCache.set(k,p);
+  if(natCache.size>40){const f=natCache.keys().next().value;const old=natCache.get(f);natCache.delete(f);old.then(u=>URL.revokeObjectURL(u)).catch(()=>{})}
+  return p;
+}
+function playUrl(url,tok){
+  return new Promise(res=>{
+    const a=new Audio(url);st.audio=a;
+    let iv;const fin=ok=>{clearInterval(iv);res(ok)};
+    a.onended=()=>fin(true);a.onerror=()=>fin(false);
+    iv=setInterval(()=>{if(tok!==st.token){a.pause();fin(true)}},100);
+    a.play().catch(()=>fin(false));
+  });
+}
+async function natSay(text,tok,next){
+  const emo=$('emo').checked,t=emo?tone(text):{r:1,p:1,head:false};
+  const url=await natAudio(text,t.r,t.p);
+  if(tok!==st.token)return;
+  if(next){const tn=emo?tone(next):{r:1,p:1};natAudio(next,tn.r,tn.p).catch(()=>{})}
+  const ok=await playUrl(url,tok);
+  if(!ok&&tok===st.token)throw new Error('Could not play the audio.');
+  await sleep(+$('gap').value*1000*(t.head?2.5:1),tok);
+}
+
+/* ---------- PDF ---------- */
+function splitSentences(t){
+  t=t.replace(/-\s*\n\s*/g,'').replace(/\s+/g,' ').trim();
+  if(!t)return[];
+  const parts=t.match(/[^.!?।]+[.!?।]+["'”’)]*\s*|[^.!?।]+$/g)||[t];
+  const out=[];
+  for(let p of parts){p=p.trim();if(!p)continue;
+    while(p.length>220){let cut=p.lastIndexOf(', ',220);if(cut<80)cut=p.lastIndexOf(' ',220);if(cut<40)cut=220;out.push(p.slice(0,cut+1).trim());p=p.slice(cut+1).trim()}
+    if(p)out.push(p)}
+  return out;
+}
+async function getPage(i){
+  if(st.mode==='docx')return (st.dsents[i]||[]).map(x=>x.t);
+  if(st.pages[i])return st.pages[i];
+  if(st.chunks){st.pages[i]=splitSentences(st.chunks[i]||'');return st.pages[i]}
+  const p=await st.pdf.getPage(i+1);const tc=await p.getTextContent();
+  let txt='',lastY=null;const items=[];
+  for(const it of tc.items){
+    if(typeof it.str!=='string')continue;
+    const y=it.transform?it.transform[5]:null;
+    if(lastY!==null&&y!==null&&Math.abs(y-lastY)>2&&!txt.endsWith('\n'))txt+='\n';
+    else if(txt&&!/\s$/.test(txt)&&it.str&&!/^\s/.test(it.str)&&items.length&&it.transform&&items[items.length-1].it.transform&&it.transform[4]-(items[items.length-1].it.transform[4]+items[items.length-1].it.width)>1)txt+=' ';
+    if(it.str){items.push({it,s:txt.length,e:txt.length+it.str.length});txt+=it.str}
+    if(it.hasEOL&&!txt.endsWith('\n'))txt+='\n';lastY=y;
+  }
+  const sents=[],texts=[];
+  const cuts=[];{let o=0;const L=txt.split('\n');for(let k=0;k<L.length-1;k++){const ln=L[k].trim();o+=L[k].length+1;const nx=L.slice(k+1).find(x=>x.trim())||'';if(ln&&ln.length<60&&!/[.!?,;:\-]["'”’)]*$/.test(ln)&&/^\s*[A-Z0-9“"]/.test(nx))cuts.push(o)}}
+  const spans=[];for(const[a,b]of splitIdx(txt)){let s=a;for(const c of cuts)if(c>s&&c<b){spans.push([s,c]);s=c}spans.push([s,b])}
+  for(let[a,b]of spans){while(a<b&&/\s/.test(txt[a]))a++;while(b>a&&/\s/.test(txt[b-1]))b--;if(b<=a)continue;const t=txt.slice(a,b).replace(/-\s*\n\s*/g,'').replace(/\s+/g,' ').trim();if(/[\p{L}\p{N}]/u.test(t)){sents.push([a,b]);texts.push(t)}}
+  st.pinfo[i]={items,sents,styles:tc.styles||{}};st.pages[i]=texts;return texts;
+}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const ext=(f.name.split('.').pop()||'').toLowerCase();
+  stop();$('fname').textContent=f.name;$('status').textContent='Opening book…';
+  try{
+    const buf=await f.arrayBuffer();
+    st.chunks=null;st.shown=-1;st.mode='text';st.dsents=null;st.pinfo=[];$('viewL').hidden=true;
+    $('page').classList.remove('raw');try{CSS.highlights.clear()}catch(_){}
+    if(ext==='docx'&&window.docx&&window.JSZip){
+      $('status').textContent='Opening Word file in its original design…';
+      const n=await openDocx(buf);
+      st.mode='docx';st.pdf={numPages:n};
+      if(!st.dsents.some(x=>x.length)){$('status').textContent='No text found in this file.';return}
+    }else if(ext==='pdf'){
+      st.mode='pdf';$('viewL').hidden=false;
+      if(!window.pdfjsLib){$('status').textContent='PDF reader could not load. Connect to the internet once and reload.';return}
+      st.pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    }else{
+      let text;
+      if(ext==='docx'){
+        if(!window.mammoth){$('status').textContent='Word reader could not load. Connect to the internet once and reload.';return}
+        text=(await mammoth.extractRawText({arrayBuffer:buf})).value;
+      }else if(ext==='txt'){text=new TextDecoder().decode(buf)}
+      else{$('status').textContent='Please choose a .pdf, .docx or .txt file. (Old .doc files: open in Word and Save As .docx)';return}
+      st.chunks=toChunks(text);
+      if(!st.chunks.length){$('status').textContent='No text found in this file.';return}
+      st.pdf={numPages:st.chunks.length};
+    }
+    st.name=f.name;st.pages=[];
+    const pos=store.get('bolo-pos:'+f.name+':'+st.pdf.numPages);
+    st.page=pos?Math.min(pos.p,st.pdf.numPages-1):0;st.sent=pos?pos.s:0;
+    $('pgIn').max=st.pdf.numPages;$('pgOf').textContent='of '+st.pdf.numPages;
+    ['play','prev','next','stop'].forEach(id=>$(id).disabled=false);
+    await show(st.page);
+    $('status').textContent=pos?'Resumed where you stopped. Press ▶':'Ready. Press ▶, or click anywhere on the page to start reading from there';
+  }catch(err){$('status').textContent='Could not open this file. It may be damaged or locked with a password.'}
+};
+function toChunks(text){
+  const paras=text.replace(/\r/g,'').split(/\n\s*\n|\n/).map(p=>p.trim()).filter(Boolean);
+  const out=[];let cur='';
+  for(const p of paras){if(cur.length+p.length>2500&&cur){out.push(cur);cur=''}cur+=(cur?'\n':'')+p}
+  if(cur)out.push(cur);return out;
+}
+async function show(i){
+  if(st.mode==='pdf'&&$('view').value==='page')return showPdfPage(i);
+  $('page').classList.remove('pdfv');
+  if(st.mode==='docx'){st.shown=i;$('pgIn').value=i+1;$('progI').style.width=((i+1)/st.pdf.numPages*100)+'%';mark();return}
+  const ss=await getPage(i);const pg=$('page');pg.innerHTML='';st.shown=i;
+  const h=document.createElement('h2');h.textContent='Page '+(i+1)+' of '+st.pdf.numPages;pg.append(h);
+  if(!ss.length){const p=document.createElement('p');p.className='empty';p.textContent='No readable text on this page (it may be a picture or blank). Skipping ahead.';pg.append(p)}
+  ss.forEach((s,k)=>{const sp=document.createElement('span');sp.className='s';sp.dataset.k=k;sp.textContent=s+' ';sp.onclick=()=>speakFrom(i,k);pg.append(sp)});
+  $('pgIn').value=i+1;$('progI').style.width=((i+1)/st.pdf.numPages*100)+'%';
+  mark();
+}
+function mark(){
+  if(st.mode==='docx')return markDocx();
+  if(st.mode==='pdf'&&$('view').value==='page')return markPdf();
+  document.querySelectorAll('.s.on').forEach(x=>x.classList.remove('on'));
+  const el=document.querySelector('.s[data-k="'+st.sent+'"]');
+  if(el){el.classList.add('on');const r=el.getBoundingClientRect();if(r.top<90||r.bottom>innerHeight-40)el.scrollIntoView({block:'center',behavior:'smooth'})}
+}
+
+/* ---------- PDF in original page design ---------- */
+let renderTask=null;
+async function showPdfPage(i){
+  await getPage(i);
+  const pg=$('page');pg.classList.add('pdfv');pg.classList.remove('raw');
+  const page=await st.pdf.getPage(i+1);
+  const W=Math.max(280,Math.min(pg.clientWidth-24,980));
+  const base=page.getViewport({scale:1});const vp=page.getViewport({scale:W/base.width});
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const wrap=document.createElement('div');wrap.className='pv';wrap.style.width=vp.width+'px';wrap.style.height=vp.height+'px';
+  wrap.title='Click anywhere to start reading from there';
+  const cv=document.createElement('canvas');cv.width=Math.floor(vp.width*dpr);cv.height=Math.floor(vp.height*dpr);
+  const ov=document.createElement('div');ov.className='ov';wrap.append(cv,ov);
+  const h=document.createElement('h2');h.textContent='Page '+(i+1)+' of '+st.pdf.numPages+' · click anywhere on the page to start reading there';
+  pg.innerHTML='';pg.append(h,wrap);st.shown=i;
+  const info=st.pinfo[i];
+  for(const x of info.items){
+    const tx=pdfjsLib.Util.transform(vp.transform,x.it.transform);
+    const fh=Math.hypot(tx[2],tx[3])||10;
+    x.r={x:tx[4],y:tx[5]-fh*.95,w:Math.max(2,(x.it.width||0)*vp.scale),h:fh*1.25};
+  }
+  if(!info.sents.length){const p=document.createElement('p');p.className='empty';p.textContent='No readable text on this page (it may be a picture or blank).';pg.append(p)}
+  wrap.onclick=e=>{
+    const b=wrap.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
+    let best=null,bd=1e9;
+    for(const x of info.items){const r=x.r;
+      const dy=py<r.y?r.y-py:py>r.y+r.h?py-r.y-r.h:0,dx=px<r.x?r.x-px:px>r.x+r.w?px-r.x-r.w:0;
+      const d=dy*4+dx;if(d<bd){bd=d;best=x}}
+    if(!best||!info.sents.length)return;
+    const f=Math.max(0,Math.min(1,(px-best.r.x)/best.r.w));
+    const off=best.s+charAt(best,f,info.styles);
+    let k=info.sents.findIndex(([a,c])=>off<c);if(k<0)k=info.sents.length-1;
+    speakFrom(i,k);
+  };
+  $('pgIn').value=i+1;$('progI').style.width=((i+1)/st.pdf.numPages*100)+'%';
+  mark();
+  if(renderTask){try{renderTask.cancel()}catch(_){}}
+  renderTask=page.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:dpr!==1?[dpr,0,0,dpr,0,0]:null});
+  try{await renderTask.promise}catch(_){}
+}
+const mctx=document.createElement('canvas').getContext('2d');
+function frac(x,k,styles){
+  const s=x.it.str;if(k<=0)return 0;if(k>=s.length)return 1;
+  const fam=(styles[x.it.fontName]&&styles[x.it.fontName].fontFamily)||'sans-serif';
+  mctx.font='100px '+fam;const all=mctx.measureText(s).width;
+  return all>0?mctx.measureText(s.slice(0,k)).width/all:k/s.length;
+}
+function charAt(x,f,styles){
+  const s=x.it.str;let lo=0,hi=s.length;
+  while(lo<hi){const m=(lo+hi)>>1;if(frac(x,m+1,styles)<=f)lo=m+1;else hi=m}
+  return lo;
+}
+function markPdf(){
+  const ov=document.querySelector('.pv .ov');if(!ov)return;ov.innerHTML='';
+  const info=st.pinfo[st.page];const sn=info&&info.sents[st.sent];if(!sn)return;
+  const[a,b]=sn;let first=null;
+  for(const x of info.items){
+    if(x.e<=a||x.s>=b||!x.r)continue;
+    const f0=frac(x,Math.max(a,x.s)-x.s,info.styles),f1=frac(x,Math.min(b,x.e)-x.s,info.styles);
+    const d=document.createElement('i');
+    d.style.cssText='left:'+(x.r.x+x.r.w*f0)+'px;top:'+x.r.y+'px;width:'+Math.max(3,x.r.w*(f1-f0))+'px;height:'+x.r.h+'px';
+    ov.append(d);first=first||d;
+  }
+  if(first){const r=first.getBoundingClientRect();if(r.top<100||r.bottom>innerHeight-40)window.scrollBy({top:r.top-innerHeight/2,behavior:'smooth'})}
+}
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(st.mode==='pdf'&&$('view').value==='page'&&st.pdf)showPdfPage(st.page)},300)});
+$('view').onchange=()=>{store.set('bolo-view',$('view').value);if(st.pdf){st.shown=-1;show(st.page)}};
+{const v0=store.get('bolo-view');if(v0)$('view').value=v0}
+
+/* ---------- Word file in original design ---------- */
+async function openDocx(buf){
+  const pg=$('page');pg.innerHTML='';pg.classList.add('raw');
+  await docx.renderAsync(buf,pg,null,{inWrapper:true,breakPages:true,ignoreLastRenderedPageBreak:false,renderHeaders:true,renderFooters:true,renderFootnotes:true,useBase64URL:true});
+  const secs=[...pg.querySelectorAll('section.docx')];
+  st.dsents=secs.map(sec=>{const list=[];
+    for(const p of sec.querySelectorAll('p')){if(p.closest('header,footer'))continue;list.push(...paraSentences(p))}
+    return list});
+  return Math.max(secs.length,1);
+}
+function splitIdx(t){
+  const re=/[^.!?।]+[.!?।]+["'”’)]*|[^.!?।]+$/g;let m;const out=[];
+  while((m=re.exec(t))){
+    let a=m.index,b=a+m[0].length;
+    while(a<b&&/\s/.test(t[a]))a++;while(b>a&&/\s/.test(t[b-1]))b--;
+    while(b-a>220){const seg=t.slice(a,a+220);let c=seg.lastIndexOf(', ');if(c<80)c=seg.lastIndexOf(' ');c=c<40?220:c+1;out.push([a,a+c]);a+=c;while(a<b&&/\s/.test(t[a]))a++}
+    if(b>a)out.push([a,b]);
+  }
+  return out;
+}
+function paraSentences(p){
+  const nodes=[];let txt='';const w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){if(n.data.length){nodes.push([n,txt.length]);txt+=n.data}}
+  if(!txt.trim())return[];
+  const pos=k=>{for(let i=nodes.length-1;i>=0;i--)if(nodes[i][1]<=k)return[nodes[i][0],k-nodes[i][1]];return[nodes[0][0],0]};
+  return splitIdx(txt).map(([a,b])=>{
+    const r=document.createRange();const[sn,so]=pos(a),[en,eo]=pos(b-1);
+    r.setStart(sn,so);r.setEnd(en,eo+1);
+    return{t:txt.slice(a,b).replace(/\s+/g,' ').trim(),r,el:p};
+  }).filter(x=>/[\p{L}\p{N}]/u.test(x.t));
+}
+function markDocx(){
+  document.querySelectorAll('.p-on').forEach(x=>x.classList.remove('p-on'));
+  const it=st.dsents&&st.dsents[st.page]&&st.dsents[st.page][st.sent];
+  if(!it)return;
+  if(window.CSS&&CSS.highlights&&window.Highlight)CSS.highlights.set('bolo',new Highlight(it.r));else it.el.classList.add('p-on');
+  const r=it.r.getBoundingClientRect();
+  if(r.top<90||r.bottom>innerHeight-40)window.scrollBy({top:r.top-innerHeight/2,behavior:'smooth'});
+}
+$('page').addEventListener('click',e=>{
+  if(st.mode!=='docx'||!st.dsents)return;
+  let node,off;
+  if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(e.clientX,e.clientY);if(c){node=c.offsetNode;off=c.offset}}
+  else if(document.caretRangeFromPoint){const c=document.caretRangeFromPoint(e.clientX,e.clientY);if(c){node=c.startContainer;off=c.startOffset}}
+  if(!node)return;
+  for(let i=0;i<st.dsents.length;i++)for(let k=0;k<st.dsents[i].length;k++){
+    const r=st.dsents[i][k].r;
+    try{if(r.isPointInRange(node,off)||(node.nodeType===1&&node===st.dsents[i][k].el)){speakFrom(i,k);return}}catch(_){}
+  }
+});
+
+/* ---------- speaking ---------- */
+async function speakFrom(p,s){
+  if(!st.pdf||!S)return;
+  const tok=++st.token;S.cancel();
+  st.playing=true;setPlayBtn();
+  if(st.shown!==p){st.page=p;await show(p)}
+  st.page=p;st.sent=s;
+  loop(tok);
+}
+async function loop(tok){
+  while(tok===st.token&&st.playing){
+    const ss=await getPage(st.page);
+    if(st.sent>=ss.length){
+      if(st.page>=st.pdf.numPages-1){st.playing=false;setPlayBtn();$('status').textContent='Finished the book 🎉';store.set('bolo-pos:'+st.name+':'+st.pdf.numPages,{p:0,s:0});return}
+      st.page++;st.sent=0;await show(st.page);continue;
+    }
+    mark();save();
+    $('status').textContent='Reading page '+(st.page+1)+' of '+st.pdf.numPages;
+    getPage(st.page+1<st.pdf.numPages?st.page+1:st.page);
+    await sayExpressive(ss[st.sent],tok,ss[st.sent+1]);
+    if(tok!==st.token||!st.playing)return;
+    st.sent++;
+  }
+}
+const SAD=/\b(died|dies|death|dead|tears?|cried|cry|crying|sad|sadly|sorrow|alone|lonely|grief|grieve|pain|painful|lost|sorry|wept|funeral|hurt|afraid|fear)\b/i;
+const HAPPY=/\b(happy|happily|joy|joyful|laugh|laughed|laughing|smile|smiled|wonderful|great|love|loved|delight|celebrat\w*|hurray|hooray|wow|yay|excited|amazing|beautiful)\b/i;
+function tone(s){
+  s=s.trim();let r=1,p=1;
+  const q=/\?["'”’)]*$/.test(s),ex=/!["'”’)]*$/.test(s);
+  if(q){p*=1.1;r*=.97}
+  if(ex){p*=1.12;r*=1.06}
+  if(/^["“‘']/.test(s))p*=1.05;
+  if(SAD.test(s)){p*=.9;r*=.88}else if(HAPPY.test(s)){p*=1.06;r*=1.04}
+  const head=s.length<70&&!/[.!?,;:]["'”’)]*$/.test(s);
+  if(head)r*=.88;
+  return{r,p,head};
+}
+const sleep=(ms,tok)=>new Promise(res=>{const t0=Date.now();const iv=setInterval(()=>{if(tok!==st.token||Date.now()-t0>=ms){clearInterval(iv);res()}},50)});
+async function sayExpressive(text,tok,next){
+  if(st.engine==='natural'&&hasNatural&&Date.now()>(st.natDown||0)){
+    try{return await natSay(text,tok,next)}
+    catch(e){if(tok!==st.token)return;st.natDown=Date.now()+60000;$('status').textContent='Natural voice not reachable (no internet?), using computer voice for now.'}
+  }
+  const emo=$('emo').checked,gap=+$('gap').value*1000;
+  const t=emo?tone(text):{r:1,p:1,head:false};
+  let parts=gap>0?text.split(/(?<=[,;:—–])\s+/):[text];
+  const m=[];for(const x of parts){if(m.length&&(m[m.length-1].length<14||x.length<14))m[m.length-1]+=' '+x;else m.push(x)}
+  for(let i=0;i<m.length;i++){
+    if(tok!==st.token)return;
+    await say(m[i],tok,t.r,t.p);
+    if(i<m.length-1)await sleep(gap*.35,tok);
+  }
+  await sleep(gap*(t.head?2.5:1),tok);
+}
+function say(text,tok,rm=1,pm=1){
+  return new Promise(res=>{
+    const u=new SpeechSynthesisUtterance(text);
+    if(st.voice){u.voice=st.voice;u.lang=st.voice.lang}else u.lang='en-IN';
+    u.rate=Math.min(3,+$('rate').value*rm);u.pitch=Math.min(2,+$('pitch').value*pm);
+    let done=false;const fin=()=>{if(!done){done=true;clearInterval(keep);res()}};
+    u.onend=fin;u.onerror=fin;
+    const keep=setInterval(()=>{if(tok!==st.token)fin();else if(S.speaking&&!S.paused){S.pause();S.resume()}},10000);
+    S.speak(u);
+  });
+}
+function save(){if(st.pdf)store.set('bolo-pos:'+st.name+':'+st.pdf.numPages,{p:st.page,s:st.sent})}
+function pause(){st.playing=false;st.token++;S&&S.cancel();st.audio&&st.audio.pause();setPlayBtn();$('status').textContent='Paused on page '+(st.page+1);save()}
+function stop(){st.playing=false;st.token++;S&&S.cancel();st.audio&&st.audio.pause();setPlayBtn();if(st.pdf){$('status').textContent='Stopped'}}
+function setPlayBtn(){const b=$('play');b.textContent=st.playing?'❚❚':'▶';b.title=b.ariaLabel=st.playing?'Pause':'Play'}
+
+$('play').onclick=()=>st.playing?pause():speakFrom(st.page,st.sent);
+$('stop').onclick=()=>{stop();st.sent=0;mark();save()};
+$('next').onclick=async()=>{const ss=await getPage(st.page);let p=st.page,s=st.sent+1;if(s>=ss.length&&p<st.pdf.numPages-1){p++;s=0}
+  if(st.playing)speakFrom(p,s);else{if(p!==st.page){st.page=p;await show(p)}st.sent=Math.min(s,Math.max(ss.length-1,0));mark();save()}};
+$('prev').onclick=async()=>{let p=st.page,s=st.sent-1;if(s<0&&p>0){p--;s=(await getPage(p)).length-1}s=Math.max(s,0);
+  if(st.playing)speakFrom(p,s);else{if(p!==st.page){st.page=p;await show(p)}st.sent=s;mark();save()}};
+$('pgIn').onchange=async()=>{if(!st.pdf)return;const p=Math.max(1,Math.min(st.pdf.numPages,+$('pgIn').value||1))-1;
+  if(st.playing)speakFrom(p,0);else{st.page=p;st.sent=0;await show(p);save()}};
+const restartOnChange=()=>{if(st.playing)speakFrom(st.page,st.sent)};
+$('rate').oninput=()=>{$('rateO').textContent=(+$('rate').value).toFixed(2)+'×';store.set('bolo-rate',$('rate').value)};
+$('pitch').oninput=()=>{$('pitchO').textContent=(+$('pitch').value).toFixed(2);store.set('bolo-pitch',$('pitch').value)};
+$('rate').onchange=restartOnChange;$('pitch').onchange=restartOnChange;
+$('gap').oninput=()=>{$('gapO').textContent=(+$('gap').value).toFixed(1)+' s';store.set('bolo-gap',$('gap').value)};
+$('emo').onchange=()=>store.set('bolo-emo',$('emo').checked);
+const g0=store.get('bolo-gap'),e0=store.get('bolo-emo');if(g0!==null){$('gap').value=g0;$('gap').oninput()}if(e0===false)$('emo').checked=false;
+const r0=store.get('bolo-rate'),p0=store.get('bolo-pitch');if(r0){$('rate').value=r0;$('rate').oninput()}if(p0){$('pitch').value=p0;$('pitch').oninput()}
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!st.pdf)return;if(e.code==='Space'){e.preventDefault();$('play').click()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('prev').click()});
+}
+</script>
+</body>
+</html>
