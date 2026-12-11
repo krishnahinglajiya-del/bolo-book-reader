@@ -2,8 +2,8 @@ name: Build Windows and Mac apps
 
 on:
   push:
-    branches: ['**']
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -24,12 +24,12 @@ jobs:
       - run: npm install
       - name: Build Windows
         if: runner.os == 'Windows'
-        run: npm run dist:win
+        run: npm run dist:win -- --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build Mac
         if: runner.os == 'macOS'
-        run: npm run dist:mac
+        run: npm run dist:mac -- --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
@@ -40,3 +40,11 @@ jobs:
             dist/*.exe
             dist/*.msi
             dist/*.dmg
+      - name: Attach installers to the Release page
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          gh release upload "${{ github.event.release.tag_name }}" dist/*.exe dist/*.msi dist/*.dmg --clobber -R "${{ github.repository }}"

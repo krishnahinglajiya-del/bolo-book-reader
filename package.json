@@ -88,12 +88,6 @@
       "shortcutName": "Bolo Book Reader",
       "artifactName": "Bolo-Book-Reader-${version}.${ext}"
     },
-    "npmRebuild": false,
-    "publish": {
-      "provider": "github",
-      "owner": "krishnahinglajiya-del",
-      "repo": "bolo-book-reader",
-      "releaseType": "release"
-    }
+    "npmRebuild": false
   }
 }
