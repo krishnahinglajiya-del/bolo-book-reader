@@ -15,15 +15,15 @@
     "dist:msi": "electron-builder --win msi"
   },
   "dependencies": {
-    "docx-preview": "0.3.6",
-    "jszip": "3.10.1",
-    "mammoth": "1.6.0",
-    "pdfjs-dist": "3.11.174",
     "ws": "8.18.0"
   },
   "devDependencies": {
     "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^25.1.8",
+    "docx-preview": "0.3.6",
+    "jszip": "3.10.1",
+    "mammoth": "1.6.0",
+    "pdfjs-dist": "3.11.174"
   },
   "build": {
     "appId": "in.bolo.bookreader",
@@ -87,6 +87,7 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Bolo Book Reader",
       "artifactName": "Bolo-Book-Reader-${version}.msi"
-    }
+    },
+    "npmRebuild": false
   }
 }

@@ -8,7 +8,7 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 echo "Installing (first time takes a few minutes)..."
-npm install || { echo "Install failed. Check internet."; read -p "Press Enter..."; exit 1; }
+npm install --omit=optional || { echo "Install failed. Check internet."; read -p "Press Enter..."; exit 1; }
 echo "Building the Mac app..."
 CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist:mac || { echo "Build failed."; read -p "Press Enter..."; exit 1; }
 echo ""
