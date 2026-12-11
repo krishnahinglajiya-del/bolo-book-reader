@@ -1,0 +1,92 @@
+{
+  "name": "bolo-book-reader",
+  "productName": "Bolo Book Reader",
+  "version": "1.1.0",
+  "description": "Reads PDF and Word books aloud in natural Indian English voices",
+  "main": "main.js",
+  "author": "Bolo",
+  "license": "MIT",
+  "scripts": {
+    "postinstall": "node scripts/copy-vendor.js",
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist": "electron-builder",
+    "dist:msi": "electron-builder --win msi"
+  },
+  "dependencies": {
+    "docx-preview": "0.3.6",
+    "jszip": "3.10.1",
+    "mammoth": "1.6.0",
+    "pdfjs-dist": "3.11.174",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "in.bolo.bookreader",
+    "productName": "Bolo Book Reader",
+    "files": [
+      "main.js",
+      "preload.js",
+      "edge-tts.js",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF Book",
+        "role": "Viewer"
+      },
+      {
+        "ext": "docx",
+        "name": "Word Book",
+        "role": "Viewer"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "msi",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Bolo Book Reader"
+    },
+    "portable": {
+      "artifactName": "Bolo-Book-Reader-Portable-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.books",
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Bolo Book Reader",
+      "artifactName": "Bolo-Book-Reader-${version}.msi"
+    }
+  }
+}
