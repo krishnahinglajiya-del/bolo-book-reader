@@ -159,12 +159,18 @@ if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.mi
 /* ---------- voices ---------- */
 const INDIAN=/(india|indian|heera|ravi|neerja|prabhat|rishi|veena|isha|sangeeta|aarav|aashi|ananya|kavya|kunal|rehaan|lekha)/i;
 function nice(v){
-  let n=v.name.replace(/^Microsoft\s+/,'').replace(/\s*-\s*English \(India\)/i,'').replace(/Online \(Natural\)/i,'Natural');
+  let n=v.name.replace(/^Microsoft\s+/,'').replace(/\s*-\s*(English|Hindi) \(India\)/i,'').replace(/Online \(Natural\)/i,'Natural');
   const female=/(heera|neerja|veena|isha|sangeeta|aashi|ananya|kavya|lekha|female)/i.test(v.name),male=/(ravi|prabhat|rishi|aarav|kunal|rehaan|male)/i.test(v.name);
   const tag=v.lang.replace('_','-').toLowerCase().startsWith('hi')?'Hindi voice · Indian accent':(female?'Female':male?'Male':'Voice')+' · English (India)';
   return {n,tag};
 }
+function edgeHint(){
+  if(hasNatural||/Edg\//.test(navigator.userAgent))return;
+  const n=$('vnote');const extra=' For Microsoft’s natural Neerja and Prabhat voices, open this file in the Microsoft Edge browser: right-click the downloaded file → Open with → Microsoft Edge.';
+  if(!n.textContent.includes('Microsoft Edge'))n.textContent+=extra;
+}
 function loadVoices(){
+  setTimeout(edgeHint,0);
   const all=S?S.getVoices():[];
   const en=all.filter(v=>/^en[-_]IN/i.test(v.lang)||(/^en/i.test(v.lang)&&INDIAN.test(v.name)));
   const hi=all.filter(v=>/^hi[-_]IN/i.test(v.lang));
