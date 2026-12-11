@@ -2,13 +2,13 @@
 const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const path = require('path');
 
-// Free natural Microsoft voices (Neerja, Prabhat, Swara, Madhur...) made here, in the app
-const edgeTts = require('./edge-tts');
+// Official Microsoft Azure voices (Neerja, Prabhat, Swara, Madhur...) - made here, in the app
+const azureTts = require('./azure-tts');
 ipcMain.handle('bolo-tts', async (_e, req) => {
   try {
-    const { text, voice, rate, pitch } = req || {};
+    const { text, voice, rate, pitch, style, key, region } = req || {};
     if (typeof text !== 'string' || !text.trim() || text.length > 5000) return { ok: false, error: 'bad text' };
-    const buf = await edgeTts.synth({ text, voice, rate, pitch });
+    const buf = await azureTts.synth({ text, voice, rate, pitch, style, key, region });
     return { ok: true, data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };

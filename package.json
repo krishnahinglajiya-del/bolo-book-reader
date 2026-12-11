@@ -1,7 +1,7 @@
 {
   "name": "bolo-book-reader",
   "productName": "Bolo Book Reader",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Reads PDF and Word books aloud in natural Indian English voices",
   "main": "main.js",
   "author": "Bolo",
@@ -14,9 +14,7 @@
     "dist": "electron-builder",
     "dist:msi": "electron-builder --win msi"
   },
-  "dependencies": {
-    "ws": "8.18.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
@@ -31,7 +29,7 @@
     "files": [
       "main.js",
       "preload.js",
-      "edge-tts.js",
+      "azure-tts.js",
       "app/**/*"
     ],
     "directories": {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bolo Book Reader</title>
-<meta name="claude:search" content="A PDF and Word document audiobook reader that reads a whole book aloud in Indian English voices, including natural neural voices in the desktop app. Click anywhere on a page to start reading there. Open a PDF, pick one of several en-IN voices, set speed and pitch, and listen page by page while the current sentence is highlighted. Like a text-to-speech audiobook player or read-aloud app.">
+<meta name="claude:search" content="A PDF and Word document audiobook reader that reads a whole book aloud in Indian English voices, including official Microsoft Azure voices in the desktop app. Click anywhere on a page to start reading there. Open a PDF, pick one of several en-IN voices, set speed and pitch, and listen page by page while the current sentence is highlighted. Like a text-to-speech audiobook player or read-aloud app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -25,6 +25,7 @@ button,select,input{font:inherit}
 <style>
 .top{background:var(--cover);color:var(--on);padding:clamp(22px,3.5vw,44px) max(5vw,16px) 28px;position:relative}
 .top::after{content:"";position:absolute;right:max(7vw,24px);top:0;width:22px;height:calc(100% + 30px);background:var(--acc);clip-path:polygon(0 0,100% 0,100% 100%,50% 88%,0 100%);z-index:2}
+.top .wrap{padding-right:calc(max(7vw,24px) + 34px)}
 .top h1{font:600 clamp(30px,5vw,46px)/1.05 Literata,serif;margin:0 0 6px;text-wrap:balance;max-width:16ch}
 .top p{margin:0 0 20px;max-width:56ch;opacity:.9}
 .wrap{max-width:1240px;margin:0 auto}
@@ -37,6 +38,11 @@ button,select,input{font:inherit}
 .card{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);color:var(--on);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;min-height:64px}
 .card b{display:block;font-size:17px}.card small{opacity:.8}
 .card[aria-pressed=true]{background:var(--on);color:#5a1420;border-color:var(--on)}
+.az{margin-top:14px;max-width:960px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:14px}
+.azrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.az label{display:flex;flex-direction:column;gap:4px;font-size:14px;flex:1 1 220px}
+.az input,.az select{min-height:44px;font-size:16px;border-radius:8px;border:0;padding:0 10px;background:var(--on);color:#2a1b16;width:100%}
+.az p{font-size:14px;opacity:.9;margin:10px 0 0;max-width:75ch}
 .note{font-size:14px;opacity:.85;margin-top:12px;max-width:70ch}
 </style>
 <header class="top"><div class="wrap">
@@ -48,6 +54,17 @@ button,select,input{font:inherit}
     <span class="fname" id="fname">No book opened yet</span>
   </div>
   <div class="voices" id="voices" role="group" aria-label="Indian English voices"></div>
+  <div class="az" id="azPanel" hidden>
+    <div class="azrow">
+      <label>Azure Speech key<input id="azKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste KEY 1 from your Speech resource"></label>
+      <label>Region<select id="azRegion">
+        <option value="centralindia">Central India (Pune)</option><option value="southindia">South India (Chennai)</option>
+        <option value="eastus">East US</option><option value="westeurope">West Europe</option>
+        <option value="southeastasia">Southeast Asia</option><option value="uksouth">UK South</option></select></label>
+      <button class="btn light" id="azSave" type="button">Save and test</button>
+    </div>
+    <p id="azNote">Microsoft’s official voices. Free for 5 lakh characters a month. Create a free Azure account at portal.azure.com, create a “Speech” resource (pricing tier Free F0, region Central India), then copy KEY 1 here. Your key stays only on this computer.</p>
+  </div>
   <div class="note" id="vnote">Looking for Indian English voices on this device…</div>
 </div></header>
 
@@ -145,7 +162,7 @@ const NATURAL=[
   {id:'hi-IN-SwaraNeural',n:'Swara',tag:'Female · Hindi-English accent'},
   {id:'hi-IN-MadhurNeural',n:'Madhur',tag:'Male · Hindi-English accent'}];
 const natCache=new Map();
-{const sv=store.get('bolo-engine');st.engine=hasNatural&&(sv==='natural'||!sv)?'natural':'device';
+{const sv=store.get('bolo-engine');st.engine=hasNatural&&sv==='natural'&&store.get('bolo-azkey')?'natural':'device';
  const nv=store.get('bolo-nvoice');st.nvoice=nv||'en-IN-NeerjaNeural';}
 
 if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
@@ -175,7 +192,7 @@ function loadVoices(){
   if(!voiceList.length){
     box.innerHTML='';
     $('vnote').textContent=all.length?'No Indian English voice is installed on this device yet, so a standard English voice will be used. See the tip below the page to add Indian voices.':'Loading voices…';
-    st.voice=all.find(v=>/^en/i.test(v.lang))||null;addNaturalCards(box);if(hasNatural)$('vnote').textContent='5 natural Indian voices ready (they need internet).';return;
+    st.voice=all.find(v=>/^en/i.test(v.lang))||null;addNaturalCards(box);if(hasNatural)$('vnote').textContent='5 Microsoft Azure voices (need your free Azure key and internet).';return;
   }
   const saved=store.get('bolo-voice');
   if(!st.voice||!voiceList.includes(st.voice))st.voice=voiceList.find(v=>v.name===saved)||voiceList[0];
@@ -185,11 +202,11 @@ function loadVoices(){
     b.className='card';b.type='button';b.setAttribute('aria-pressed',v===st.voice&&st.engine!=='natural');
     const bb=document.createElement('b');bb.textContent=n;const sm=document.createElement('small');sm.textContent=tag;
     b.append(bb,sm);
-    b.onclick=()=>{st.voice=v;store.set('bolo-voice',v.name);st.engine='device';store.set('bolo-engine','device');[...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+    b.onclick=()=>{st.voice=v;store.set('bolo-voice',v.name);st.engine='device';store.set('bolo-engine','device');$('azPanel').hidden=true;[...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
       if(st.playing){speakFrom(st.page,st.sent)}else{const u=new SpeechSynthesisUtterance('Namaste. I will read your book in this voice.');u.voice=v;u.lang=v.lang;u.rate=+$('rate').value;u.pitch=+$('pitch').value;S.cancel();S.speak(u)}};
     box.append(b);
   });
-  $('vnote').textContent=(hasNatural?'5 natural Indian voices (need internet) + ':'')+voiceList.length+' voice'+(voiceList.length>1?'s':'')+' on this device. Tap one to hear a sample.';
+  $('vnote').textContent=(hasNatural?'5 Microsoft Azure voices + ':'')+voiceList.length+' voice'+(voiceList.length>1?'s':'')+' on this device. Tap one to hear a sample.';
 }
 if(!S){const box=$('voices');box.innerHTML='';addNaturalCards(box)}
 if(S){loadVoices();S.onvoiceschanged=loadVoices;setTimeout(loadVoices,800)}else loadVoices();
@@ -200,24 +217,34 @@ function addNaturalCards(box){
   for(const v of NATURAL){
     const b=document.createElement('button');b.className='card';b.type='button';
     b.setAttribute('aria-pressed',st.engine==='natural'&&st.nvoice===v.id);
-    const bb=document.createElement('b');bb.textContent=v.n;const sm=document.createElement('small');sm.textContent='Natural · '+v.tag;b.append(bb,sm);
+    const bb=document.createElement('b');bb.textContent=v.n;const sm=document.createElement('small');sm.textContent='Microsoft Azure · '+v.tag;b.append(bb,sm);
     b.onclick=async()=>{
       st.engine='natural';st.nvoice=v.id;st.natDown=0;store.set('bolo-engine','natural');store.set('bolo-nvoice',v.id);
       [...box.children].forEach(c=>c.setAttribute('aria-pressed',c===b));
+      $('azPanel').hidden=false;
+      if(!$('azKey').value.trim()){$('azNote').textContent='To use '+v.n+', paste your Azure Speech key below and press Save and test. (Free: create a “Speech” resource at portal.azure.com, pricing tier F0, region Central India.)';$('azKey').focus();return}
       if(st.playing){speakFrom(st.page,st.sent);return}
       const tok=++st.token;S&&S.cancel();st.audio&&st.audio.pause();
       try{const u=await natAudio('Namaste! I will read your book in this voice.',1,1);if(tok===st.token)await playUrl(u,tok)}
-      catch(e){$('vnote').textContent=e.message}
+      catch(e){$('azNote').textContent=e.message}
     };
     box.append(b);
   }
 }
+function mood(s){
+  if(!$('emo').checked)return'';
+  if(SAD.test(s))return'sad';
+  if(HAPPY.test(s)||/!["'”’)]*$/.test(s.trim()))return'cheerful';
+  return'';
+}
 function natAudio(text,rm,pm){
   const rate=Math.round((+$('rate').value*rm-1)*100),pitch=Math.round((+$('pitch').value*pm-1)*120);
-  const k=st.nvoice+'|'+rate+'|'+pitch+'|'+text;
+  const key=$('azKey').value.trim(),region=$('azRegion').value,style=mood(text);
+  if(!key)return Promise.reject(new Error('Paste your Azure Speech key first.'));
+  const k=st.nvoice+'|'+rate+'|'+pitch+'|'+style+'|'+text;
   if(natCache.has(k))return natCache.get(k);
-  const p=window.boloNative.tts({text,voice:st.nvoice,rate,pitch}).then(r=>{
-    if(!r||!r.ok)throw new Error('Natural voices need internet. '+((r&&r.error)||''));
+  const p=window.boloNative.tts({text,voice:st.nvoice,rate,pitch,style,key,region}).then(r=>{
+    if(!r||!r.ok)throw new Error((r&&r.error)||'Could not reach Microsoft Azure. Check your internet.');
     return URL.createObjectURL(new Blob([r.data],{type:'audio/mpeg'}));
   });
   p.catch(()=>natCache.delete(k));natCache.set(k,p);
@@ -233,6 +260,15 @@ function playUrl(url,tok){
     a.play().catch(()=>fin(false));
   });
 }
+$('azSave').onclick=async()=>{
+  store.set('bolo-azkey',$('azKey').value.trim());store.set('bolo-azregion',$('azRegion').value);natCache.clear();
+  $('azNote').textContent='Testing with Microsoft…';
+  const tok=++st.token;st.playing=false;setPlayBtn();S&&S.cancel();st.audio&&st.audio.pause();
+  try{const u=await natAudio('Namaste! Your Microsoft voice is connected.',1,1);$('azNote').textContent='Connected! Playing a sample. Press ▶ to read your book.';await playUrl(u,tok)}
+  catch(e){$('azNote').textContent=e.message}
+};
+{const k=store.get('bolo-azkey');if(k)$('azKey').value=k;const r=store.get('bolo-azregion');if(r)$('azRegion').value=r;
+ if(hasNatural&&st.engine==='natural')$('azPanel').hidden=false}
 async function natSay(text,tok,next){
   const emo=$('emo').checked,t=emo?tone(text):{r:1,p:1,head:false};
   const url=await natAudio(text,t.r,t.p);
@@ -497,7 +533,7 @@ const sleep=(ms,tok)=>new Promise(res=>{const t0=Date.now();const iv=setInterval
 async function sayExpressive(text,tok,next){
   if(st.engine==='natural'&&hasNatural&&Date.now()>(st.natDown||0)){
     try{return await natSay(text,tok,next)}
-    catch(e){if(tok!==st.token)return;st.natDown=Date.now()+60000;$('status').textContent='Natural voice not reachable (no internet?), using computer voice for now.'}
+    catch(e){if(tok!==st.token)return;st.natDown=Date.now()+60000;$('status').textContent=e.message+' Using computer voice for now.'}
   }
   const emo=$('emo').checked,gap=+$('gap').value*1000;
   const t=emo?tone(text):{r:1,p:1,head:false};

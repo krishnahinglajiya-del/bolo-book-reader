@@ -12,6 +12,13 @@ VOICES (1-5 are free natural neural voices, very human-like):
         Windows:  winget install ffmpeg      Mac: brew install ffmpeg
         Linux:    sudo apt install ffmpeg
 
+OFFICIAL MICROSOFT AZURE VOICES (optional, recommended):
+    Same Neerja / Prabhat / Swara / Madhur voices through Microsoft's official service.
+    Free tier: 500,000 characters a month. Create a "Speech" resource at portal.azure.com
+    (pricing tier F0, region Central India) and copy KEY 1, then:
+        python pdf_to_audiobook.py mybook.pdf --voice 1 --azure-key YOUR_KEY --azure-region centralindia
+    Neerja Expressive (voice 3) then also gets real emotions (cheerful / sad).
+
 EXPRESSION AND PAUSES (on by default):
     - Questions rise, exclamations are faster and higher, dialogue is a little brighter,
       sad lines are slower and lower, happy lines are brighter.
@@ -227,6 +234,40 @@ def make_items(part_text, gap, expression):
     return items
 
 
+AZURE = {}  # filled from --azure-key / --azure-region (official Microsoft Azure Speech)
+
+
+def azure_one(text, voice, rate, pitch, out, style=""):
+    import urllib.error
+    import urllib.request
+    from xml.sax.saxutils import escape
+    lang = voice[:5]
+    inner = f"<prosody rate='{rate}' pitch='{pitch}'>{escape(text)}</prosody>"
+    if style and voice == "en-IN-NeerjaExpressiveNeural":
+        inner = f"<mstts:express-as style='{style}'>{inner}</mstts:express-as>"
+    ssml = ("<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
+            f"xmlns:mstts='https://www.w3.org/2001/mstts' xml:lang='{lang}'>"
+            f"<voice name='{voice}'>{inner}</voice></speak>")
+    req = urllib.request.Request(
+        f"https://{AZURE['region']}.tts.speech.microsoft.com/cognitiveservices/v1",
+        data=ssml.encode("utf-8"), method="POST",
+        headers={"Ocp-Apim-Subscription-Key": AZURE["key"],
+                 "Content-Type": "application/ssml+xml",
+                 "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+                 "User-Agent": "BoloBookReader"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise RuntimeError("Azure key or region is wrong")
+        if e.code == 429:
+            raise RuntimeError("Azure free limit reached, try again later")
+        raise RuntimeError(f"Azure error {e.code}")
+    with open(out, "wb") as f:
+        f.write(data)
+
+
 async def edge_one(text, voice, rate, pitch, out):
     import edge_tts
     await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out)
@@ -258,7 +299,10 @@ async def build_part(items, engine, vid, base_rate, base_pitch, tmp, out, has_ff
         async with sem:
             for attempt in range(4):
                 try:
-                    if engine == "edge":
+                    if engine == "edge" and AZURE:
+                        style = "sad" if SAD.search(s) else ("cheerful" if HAPPY.search(s) or s.rstrip().endswith("!") else "")
+                        await asyncio.to_thread(azure_one, s, vid, pct(base_rate + r), hz(base_pitch + p), files[i], style)
+                    elif engine == "edge":
                         await edge_one(s, vid, pct(base_rate + r), hz(base_pitch + p), files[i])
                     else:
                         await asyncio.to_thread(gtts_one, s, vid, base_rate < 0, files[i])
@@ -329,6 +373,9 @@ def main():
                     help="seconds of silence between sentences (paragraphs x2, headings x3). Default 0.6")
     ap.add_argument("--no-expression", action="store_true",
                     help="read everything in one flat tone")
+    ap.add_argument("--azure-key", help="official Microsoft Azure Speech key (or set AZURE_SPEECH_KEY)")
+    ap.add_argument("--azure-region", default=os.environ.get("AZURE_SPEECH_REGION", "centralindia"),
+                    help="Azure region of your Speech resource, e.g. centralindia")
     ap.add_argument("--list", action="store_true", help="list voices")
     a = ap.parse_args()
 
@@ -351,6 +398,10 @@ def main():
         sys.exit(f"Voice number must be 1 to {len(VOICES)}.")
     label, engine, vid = VOICES[v - 1]
     print(f"Voice: {label}")
+    key = a.azure_key or os.environ.get("AZURE_SPEECH_KEY")
+    if key and engine == "edge":
+        AZURE.update(key=key, region=a.azure_region)
+        print(f"Using official Microsoft Azure Speech ({a.azure_region})")
     text = extract_any(a.pdf, a.pages)
     parts = split_parts(text)
     base = os.path.splitext(os.path.basename(a.pdf))[0]
