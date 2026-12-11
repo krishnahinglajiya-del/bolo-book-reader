@@ -1,0 +1,45 @@
+name: Test real Microsoft voices
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'edge-tts.js'
+      - 'test/**'
+      - 'tools/pdf_to_audiobook.py'
+      - '.github/workflows/voice-test.yml'
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Desktop app voices (edge-tts.js)
+        run: |
+          npm install --no-save ws@8.18.0
+          node test/voice-test.js
+      - name: MP3 program (pdf_to_audiobook.py)
+        run: |
+          sudo apt-get install -y ffmpeg >/dev/null
+          pip install edge-tts pypdf gTTS reportlab
+          python - <<'PY'
+          from reportlab.pdfgen import canvas
+          c = canvas.Canvas('sample.pdf'); c.setFont('Helvetica-Bold', 20); c.drawString(72, 780, 'Chapter One')
+          c.setFont('Helvetica', 12)
+          for i, l in enumerate(['The morning was quiet in the small village near the river.',
+                                 'Was it going to rain today? Nobody knew.',
+                                 'His mother smiled at him from the doorway. "Come back soon!" she called.']):
+              c.drawString(72, 740 - i * 18, l)
+          c.save()
+          PY
+          python tools/pdf_to_audiobook.py sample.pdf --voice 1 --out samples/mp3-program-neerja
+          python tools/pdf_to_audiobook.py sample.pdf --voice 5 --out samples/mp3-program-madhur
+          ls -la samples samples/*/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Real-voice-samples
+          path: samples/
